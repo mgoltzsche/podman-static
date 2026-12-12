@@ -1,5 +1,11 @@
 #!/bin/bash
 
+skipIfDockerUnavailableAndNotRunAsRoot() {
+	if [ "$DOCKER" = podman -a $(id -u) -ne 0 ]; then
+		skip "run by unprivileged user and DOCKER=podman"
+	fi
+}
+
 # ARGS: DOCKER_RUN_OPTS
 testPortForwarding() {
 	$DOCKER run --rm -i --privileged --entrypoint /bin/sh --pull=never $@ - <<-EOF
