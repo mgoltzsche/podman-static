@@ -168,6 +168,14 @@ RUN set -ex; \
 	make install
 
 
+FROM rustbase AS healthcheckd
+ARG HEALTHCHECKD_VERSION=v0.1.4
+RUN git clone -c 'advice.detachedHead=false' --depth=1 --branch=$HEALTHCHECKD_VERSION https://github.com/franzos/podman-healthcheckd
+WORKDIR /podman-healthcheckd
+ENV RUSTFLAGS='-C link-arg=-s'
+RUN cargo build --release
+
+
 # Build podman base image
 FROM alpine:3.24 AS podmanbase
 LABEL maintainer="Max Goltzsche <max.goltzsche@gmail.com>"
@@ -211,11 +219,14 @@ RUN apk add --no-cache nftables
 COPY --from=catatonit /catatonit/catatonit /usr/local/lib/podman/catatonit
 COPY --from=runc   /usr/local/sbin/runc   /usr/local/bin/runc
 COPY --from=aardvark-dns /aardvark-dns/target/release/aardvark-dns /usr/local/lib/podman/aardvark-dns
+COPY --from=healthcheckd /podman-healthcheckd/target/release/podman-healthcheckd /usr/local/bin/podman-healthcheckd
 COPY --from=podman /etc/containers/seccomp.json /etc/containers/seccomp.json
 
 FROM podmanall AS tar-archive
 COPY --from=netavark /systemd/ /usr/local/lib/systemd/system/
 COPY --from=podman /usr/local/libexec/podman/quadlet /usr/local/libexec/podman/quadlet
 COPY --from=podman /systemd/ /usr/local/lib/systemd/
+COPY conf/systemd/system/ /usr/local/lib/systemd/system/
+COPY conf/systemd/user/ /usr/local/lib/systemd/user/
 
 FROM podmanall
