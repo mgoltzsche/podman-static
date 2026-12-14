@@ -15,6 +15,7 @@ GPG_IMAGE = gpg-signer
 
 BUILD_DIR = ./build
 
+QEMU_IMAGE ?= tonistiigi/binfmt:qemu-v10.2.3
 BATS_VERSION = v1.14.0
 BATS_DIR := $(BUILD_DIR)/bats-$(BATS_VERSION)
 BATS = $(BATS_DIR)/bin/bats
@@ -84,7 +85,7 @@ delete-builder:
 	$(DOCKER) buildx rm $(BUILDX_BUILDER)
 
 register-qemu-binfmt: ## Enable multiarch support on the host
-	$(DOCKER) run --rm --privileged multiarch/qemu-user-static:7.0.0-7 --reset -p yes
+	$(DOCKER) run --rm --privileged $(QEMU_IMAGE) --install all
 
 test: test-use-cases test-minimal-image
 
