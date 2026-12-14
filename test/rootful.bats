@@ -7,12 +7,6 @@ PODMAN_ROOT_DATA_DIR="$BATS_TEST_DIRNAME/../build/test-storage/root"
 
 load test_helper.bash
 
-skipIfDockerUnavailableAndNotRunAsRoot() {
-	if [ "$DOCKER" = podman -a $(id -u) -ne 0 ]; then
-		skip "run by unprivileged user and DOCKER=podman"
-	fi
-}
-
 @test "rootful podman - internet connectivity (using netavark + pasta)" {
 	skipIfDockerUnavailableAndNotRunAsRoot
 	$DOCKER run --rm --privileged --entrypoint /bin/sh -u root:root \

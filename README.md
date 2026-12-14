@@ -10,6 +10,7 @@ This project provides alpine-based podman container images and statically linked
   * [passt/pasta](https://passt.top/passt/)
   * [aardvark-dns](https://github.com/containers/aardvark-dns)
 * [catatonit](https://github.com/openSUSE/catatonit)
+* [podman-healthcheckd](https://github.com/franzos/podman-healthcheckd)
 
 CNI networking has been replaced with Netavark since Podman version 5.
 
@@ -19,7 +20,7 @@ The following image tags are supported:
 
 | Tag | Description |
 | --- | ----------- |
-| `latest`, `<VERSION>` | podman with all dependencies: runc, crun, conmon, fuse-overlayfs, netavark, pasta, aardvark-dns, catatonit. |
+| `latest`, `<VERSION>` | podman with all dependencies: runc, crun, conmon, fuse-overlayfs, netavark, pasta, aardvark-dns, catatonit, podman-healthcheckd. |
 | `minimal`, `<VERSION>-minimal` | podman, crun, conmon, fuse-overlayfs and netavark binaries, configured to use the host's existing namespaces (low isolation level; ideal to run nested containers, e.g. within CI pipelines). |
 | `remote`, `<VERSION>-remote` | the podman remote binary. |
 
@@ -45,6 +46,15 @@ If you want the nested containers to run with stronger isolation, you must use t
 ```sh
 docker run --privileged -u podman:podman mgoltzsche/podman:latest docker run alpine:latest echo hello from nested container
 ```
+
+Since the podman binary lacks `systemd` support, healthchecks of nested containers are not executed, resulting in containers that declare a healthcheck showing up as "starting" infinitely.
+To prevent this, start `podman-healthcheckd` within the outer container, e.g. as part of its command:
+```sh
+docker run --privileged -u podman:podman --entrypoint /bin/sh mgoltzsche/podman:latest \
+	-c 'podman-healthcheckd & exec your-command'
+```
+
+For more information, see [Run container healthchecks](#run-container-healthchecks).
 
 ## Binary installation on a host
 
@@ -121,6 +131,28 @@ To restart containers with restart-policy=always on boot, enable the `podman-res
 systemctl enable podman-restart
 ```
 
+#### Run container healthchecks
+
+Since the podman binary built by this repo does not come with `systemd` support,
+healthchecks never run, resulting in containers that declare a healthcheck showing up as "starting" infinitely, see [#183](https://github.com/mgoltzsche/podman-static/issues/183).
+
+To fix this, a central daemon such as `podman-healthcheckd` can be run to schedule `podman healthcheck run` calls, e.g. run:
+```sh
+podman-healthcheckd &
+```
+
+Alternatively, enable the `podman-healthcheckd` systemd service:
+```sh
+systemctl enable podman-healthcheckd
+```
+
+The system service runs as `root` and thus only healthchecks rootful containers.
+To healthcheck rootless containers instead, enable the corresponding user service as the unprivileged user:
+```sh
+systemctl --user enable podman-healthcheckd
+```
+_To start the user service on boot without an active login session run `loginctl enable-linger $(id -un)` as well._
+
 ### Binary usage example
 
 ```sh
@@ -151,7 +183,7 @@ Next, remove all the copied binaries and support files from the following folder
 
 ```sh
 sudo rm -rf /etc/containers/*
-sudo rm -rf /usr/local/bin/{crun,fuse-overlayfs,fusermount3,pasta,pasta.avx2,podman,runc}
+sudo rm -rf /usr/local/bin/{crun,fuse-overlayfs,fusermount3,pasta,pasta.avx2,podman,runc,podman-healthcheckd}
 sudo rm -rf /usr/local/{lib,libexec}/podman
 sudo rm -rf /usr/local/lib/systemd/{system,user}/{netavark,podman}*
 sudo rm /usr/local/lib/systemd/{system,user}-generators/podman-*-generator

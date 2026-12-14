@@ -1,0 +1,19 @@
+[Unit]
+Description=Podman Healthcheck Daemon
+Documentation=https://github.com/franzos/podman-healthcheckd
+StartLimitIntervalSec=0
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=RUST_LOG=info
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/bin/podman-healthcheckd
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
